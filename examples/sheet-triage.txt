@@ -1,0 +1,36 @@
+# Spreadsheet triage: alerts.xlsx  (6,173 bytes)
+
+## Risk checks
+⚑ Risky formulas: WEBSERVICE( x1
+⚑ Hidden sheets: notes (hidden)
+
+## Sheet 'alerts': 3 rows × 5 cols
+            dtype  nulls%  unique
+timestamp  object     0.0       3
+username   object     0.0       2
+src_ip     object     0.0       2
+url        object     0.0       3
+sha256     object     0.0       2
+Column roles: timestamp=time; username=user; src_ip=ip
+          timestamp username          src_ip                                             url                                                            sha256
+0  2026-11-01 10:00    j.doe        10.0.0.9  hxxp://dl.evil-example[.]ru/payload/stage2.exe  3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f
+1  2026-11-01 10:05  a.smith  185.220.101.43                      https://portal.example.com                                                                 -
+2  2026-11-01 10:07    j.doe        10.0.0.9                                               -                                                                 -
+
+## Sheet 'notes': 1 rows × 5 cols
+            dtype  nulls%  unique
+timestamp  object     0.0       1
+username   object     0.0       1
+src_ip     object     0.0       1
+url        object     0.0       1
+sha256     object     0.0       1
+Column roles: timestamp=time; username=user; src_ip=ip; sha256=hash
+          timestamp username    src_ip                                             url                                                            sha256
+0  2026-11-01 10:00    j.doe  10.0.0.9  hxxp://dl.evil-example[.]ru/payload/stage2.exe  3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f
+
+## IOCs in cells
+- url (2): http://dl.evil-example.ru/payload/stage2.exe×2, https://portal.example.com×1
+- domain (4): j.doe×3, dl.evil-example.ru×2, a.smith×1, portal.example.com×1
+- sha256 (1): 3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f×2
+- ipv4_public (1): 185.220.101.43×1
+- ipv4_internal (1): 10.0.0.9×3

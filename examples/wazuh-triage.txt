@@ -1,0 +1,18 @@
+# Wazuh triage: wazuh.json — 16 alerts, 2026-11-24T10:00:00 → 2026-11-24T10:20:00
+
+By level: L8:1, L5:15
+
+## Top rules
+- [5710] L5 x15  sshd: Attempt to login using a non-existent user
+- [5104] L8 x1  Interface entered in promiscuous(sniffing) mode
+
+## Top source IPs: 198.51.100.77×15
+
+## Top target users: admin×15
+
+## Top agents: web01×16
+
+## MITRE (from Wazuh rules): T1110.001 Password Guessing×15, T1021.004 SSH×15, T1040 Network Sniffing×1
+
+## ⚑ Brute-force-like bursts (≥10 auth failures; T1110)
+- 198.51.100.77 → web01: 15 failures

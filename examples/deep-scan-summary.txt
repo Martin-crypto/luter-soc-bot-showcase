@@ -1,0 +1,14 @@
+# Deep scan: intrusion.pcap  → ./deep-intrusion
+
+## Suricata (ET Open) — 1 alerts, 1 signatures (14 decoder-noise alerts hidden)
+- sev2 x1  ET DNS Query to a *.top domain - Likely Hostile
+Top alert flows:
+  10.0.0.9 -> 10.0.0.2:53  x1  ET DNS Query to a *.top domain - Likely Hostile
+(full: ./deep-intrusion/suricata/eve.json)
+
+## Zeek — logs: conn.log, dns.log, http.log, packet_filter.log, weird.log
+- weird: possible_split_routing x1, data_before_established x1, unknown_HTTP_method x1
+Longest connections:
+  10.0.0.9 -> 203.0.113.50:80 http 0s out=85 in=0 state=S0
+(full: ./deep-intrusion/zeek; query with: cat ./deep-intrusion/zeek/conn.log | zeek-cut id.orig_h id.resp_h id.resp_p service duration)
+

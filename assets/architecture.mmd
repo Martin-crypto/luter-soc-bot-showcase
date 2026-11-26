@@ -1,0 +1,21 @@
+flowchart TB
+    subgraph S1["① Every turn: preflight"]
+        direction LR
+        U(["Analyst<br/>Desktop / terminal"]) --> G1{"soc-guard<br/>preflight"}
+        G1 -- "config drift · other bot ·<br/>group chat · Telegram/cron" --> L["🔒 Locked<br/>no model call · macOS alert"]
+        G1 -- ok --> M["Local LLM<br/>Gemma 4 26B · 127.0.0.1"]
+    end
+    subgraph S2["② Every tool call: allowlist + kernel sandbox"]
+        direction LR
+        TC{"Tool call"} -- "web · memory · skills ·<br/>sub-agents · messaging" --> B["🛡️ Blocked<br/>footer: did NOT happen"]
+        TC -- terminal --> SB["macOS sandbox<br/>no network · no DNS<br/>writes: case folder only"]
+        SB --> E["Offline engines<br/>tshark · Suricata · Zeek<br/>YARA · Hayabusa · Wazuh"]
+    end
+    subgraph S3["③ Every report: deterministic completeness check"]
+        direction LR
+        CT["case_triage<br/>evidence F1…Fn"] --> R["findings.md"] --> RC{"report_check"}
+        RC -- "missing item · fake<br/>ATT&CK ID · duplicate" --> R
+        RC -- "REPORT OK" --> OUT(["Reply +<br/>📋 verified footer"])
+    end
+    S1 --> S2 --> S3
+    W["⏱ Watchdog every 10 min: re-attach guard · audit · 24h chat purge + DB vacuum"]

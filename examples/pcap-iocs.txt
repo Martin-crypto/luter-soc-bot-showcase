@@ -1,0 +1,6 @@
+# public IPs
+185.220.101.43	12
+# domains
+a8f3kq9zx7v2m1p0w4l6r5t8y3u.badcdn.top	1
+cmd.c2tunnel.xyz	1
+dl.evil-example.ru	1

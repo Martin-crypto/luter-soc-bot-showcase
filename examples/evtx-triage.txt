@@ -1,0 +1,14 @@
+# EVTX triage: lsass-access.evtx — 3 detections (min level low) → ./evtx-lsass-access/timeline.csv
+
+By level: low:1, high:1, med:1
+
+## Top rules (most severe first)
+- high x1  HackTool - Generic Process Access
+- med x1  Uncommon GrantedAccess Flags On LSASS
+- low x1  Proc Access
+
+## Hosts: PC04.example.corp×3
+## Time span: 2019-03-17 20:37:11.661 +01:00 → 2019-03-17 20:37:11.661 +01:00
+
+## First high/critical events
+- 2019-03-17 20:37:11.661 +01:00 PC04.example.corp EID10 HackTool - Generic Process Access | SrcProc: C:\Users\IEUser\Desktop\mimikatz_trunk\Win32\mimikatz.exe ¦ TgtProc: C:\Windows\system32\lsass.exe ¦ SrcUser: n
