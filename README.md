@@ -4,7 +4,7 @@
 
 ![Runs 100% local](https://img.shields.io/badge/runs-100%25%20local-6f42c1)
 ![LLM](https://img.shields.io/badge/LLM-Gemma%204%2026B%20(LM%20Studio)-blue)
-![Tests](https://img.shields.io/badge/tests-56%20passed-2ea44f)
+![Tests](https://img.shields.io/badge/tests-63%20passed-2ea44f)
 ![Engines](https://img.shields.io/badge/engines-tshark%20%7C%20Suricata%20%7C%20Zeek%20%7C%20YARA%20%7C%20Hayabusa-orange)
 ![Platform](https://img.shields.io/badge/platform-macOS%20(Apple%20Silicon)-lightgrey)
 ![Licence](https://img.shields.io/badge/licence-all%20rights%20reserved-lightgrey)
@@ -110,12 +110,30 @@ Every report follows one house standard ([`00-REPORTING-STANDARD`](templates/00-
 An organisation's own templates can be dropped into `~/SOC-Cases/_templates/`; they override the built-in version.
 The templates themselves are published in [`templates/`](templates).
 
-> **Status: beta.** The templates, renderer and quality gate are solid and tested. Having the local 26B model fill a
-> *full* incident report end to end is not yet reliable: across 11 real runs on the synthetic case it finished once.
-> Its typical slips are an invented value, an ATT&CK ID under the wrong tactic, or a malformed table. Every one of those
-> was caught: no flawed document was produced, and the footer reported the failure even when the model claimed success.
-> Next step: generate the structured sections (IOCs, ATT&CK table, evidence register, timeline) in code from the triage
-> evidence, so the model only writes the narrative.
+> **Status: beta, working.** Code generates the factual sections from the triage output and locks them so the model
+> can't edit them:
+> - IOC table, ATT&CK table (tactics from the offline MITRE table), evidence register with real SHA-256s, and a UTC
+>   timeline built from PCAP, Suricata, Hayabusa and Wazuh timestamps;
+> - title-table facts, appendices, and "Not observed." for tactics with no evidence.
+>
+> The local model writes only the narrative. A quality gate then refuses the document if any of these hold: an IP,
+> domain, hash, time or date isn't in the tool output; an ATT&CK tactic doesn't match the technique; a host named next
+> to `[F#]` isn't in that finding's evidence; a table lost its template columns; a section is empty or pasted; or
+> severity is off the SEV scale.
+>
+> Measured on the synthetic case: before this design, 1 of 11 runs finished. After it, the bot produced a gate-clean
+> document directly once, and once more after one "finish it" follow-up. Each failure in between was fixed in the
+> tooling, not the prompt; causes included the Mac idle-sleeping mid-run and a template name typed with `.md`. A run
+> takes about 15–20 minutes on Gemma 4 26B.
+>
+> The gate proves structure and grounding, not judgement. The real draft below still has narrative slips: one
+> technique filed under the wrong tactic, a time window misstated, and some root-cause inference. That is why every page says
+> **AI DRAFT · PENDING ANALYST REVIEW** until the analyst finalises it.
+
+**A real bot-written draft** (synthetic case): [`examples/report/`](examples/report). It includes the `.docx` and
+the Markdown it was rendered from.
+
+<p align="center"><img src="assets/report-cover.png" width="600" alt="AI-draft incident report cover"></p>
 
 **The gate catching a real draft.** The bot declared this report done, and it had passed the earlier, weaker checks:
 
@@ -190,7 +208,7 @@ A launchd job runs daily at 21:00 and catches up after sleep:
 - **No live threat intel.** Reputation lookups would send indicators to the internet, so the bot marks them "unverified" and leaves enrichment to the analyst's TI platform.
 - **A local model is slower and less sharp than a frontier model.** A full four-source case takes about 5–10 minutes on an M1 Pro. The completeness check guarantees coverage, not judgement; an analyst still reviews the verdict.
 - **The sandbox covers what the bot runs.** The agent process itself is kept local by configuration that the per-turn preflight verifies. A host firewall (e.g. LuLu) adds a second wall for the whole app.
-- **Formal documents are beta** (see above). Chat analysis and `findings.md` are reliable; full incident-report documents from the local model often need a follow-up turn or analyst edits, and are always marked AI DRAFT until the analyst finalises them.
+- **Formal documents are beta** (see above). Chat analysis and `findings.md` are reliable. A full incident report takes 15–20 minutes on the local model, sometimes needs a "finish it" follow-up, and always needs analyst review; it stays marked AI DRAFT until the analyst finalises it.
 - **macOS only**: the kernel sandbox uses `sandbox-exec`.
 
 ## Stack
