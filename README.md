@@ -1,15 +1,15 @@
 # SOC Bot: a private, fully offline AI analyst for confidential security evidence
 
-**A local-LLM security analyst that triages PCAPs, spreadsheets, Wazuh alerts, Windows event logs and screenshots without a single byte leaving the machine. Confidentiality is enforced by the macOS kernel and a fail-closed guard, not by asking the model nicely. A deterministic completeness check means the model can't quietly drop a finding.**
+**A local-LLM security analyst that triages PCAPs, spreadsheets, Wazuh alerts, Windows event logs and screenshots, then writes standards-based report documents, without a single byte leaving the machine. Confidentiality is enforced by the macOS kernel and a fail-closed guard, not by asking the model nicely. A deterministic completeness check means the model can't quietly drop a finding.**
 
 ![Runs 100% local](https://img.shields.io/badge/runs-100%25%20local-6f42c1)
 ![LLM](https://img.shields.io/badge/LLM-Gemma%204%2026B%20(LM%20Studio)-blue)
-![Tests](https://img.shields.io/badge/tests-41%20passed-2ea44f)
+![Tests](https://img.shields.io/badge/tests-56%20passed-2ea44f)
 ![Engines](https://img.shields.io/badge/engines-tshark%20%7C%20Suricata%20%7C%20Zeek%20%7C%20YARA%20%7C%20Hayabusa-orange)
 ![Platform](https://img.shields.io/badge/platform-macOS%20(Apple%20Silicon)-lightgrey)
 ![Licence](https://img.shields.io/badge/licence-all%20rights%20reserved-lightgrey)
 
-> **About this repository.** This is a public **showcase**: design, architecture, screenshots and real outputs from a run on a **synthetic** case. The source (guard plugin, sandbox profile, watchdog, triage engine, 41 tests) is in a **private** repository. Reviewers can get read access on request.
+> **About this repository.** This is a public **showcase**: design, architecture, screenshots and real outputs from a run on a **synthetic** case. The source (guard plugin, sandbox profile, watchdog, triage engine, report templates and renderer, tests) is in a **private** repository. Reviewers can get read access on request.
 
 ---
 
@@ -34,7 +34,11 @@ So the design rule is: **every safety and quality property must be enforced in c
 | Guard silently unloaded (update/restart) | Watchdog re-attaches the guard into the running gateway and audits; on failure it alerts | launchd watchdog |
 | Model claims an action that was blocked | A footer it can't remove: `🛡️ Blocked this turn (did NOT happen): save a skill` | Guard plugin, `transform_llm_output` |
 | Model drops or invents findings | `case_triage` turns every tool's flags into a numbered evidence list (F1…Fn). `report_check` **rejects** the report until every item is covered, every ATT&CK ID exists in the offline MITRE table, nothing is duplicated and nothing is pasted. Result shown in a footer: `📋 Report check: ✅ REPORT OK` | Deterministic scripts + guard footer |
-| Model loops | Identical commands are blocked after two runs; one generation is capped at 4 minutes; 60-step turn cap | Guard plugin + agent config |
+| Model loops | Identical commands are blocked after two runs (the count resets when a case file is edited, so fix-and-recheck still works); one generation is capped at 4 minutes; 60-step turn cap | Guard plugin + agent config |
+| Half-finished, gutted or invented documents | Reports are filled through a tool that can only replace named sections, and whole-file edits are blocked. Before rendering, a quality gate refuses the document if any of these hold: a field is blank, a template section is missing or duplicated, or an IP, domain, hash, time or date doesn't appear in the tool output or raw evidence. It also refuses an ATT&CK ID listed under the wrong tactic, a broken table, or an empty section. The model's own `findings.md` doesn't count as evidence | Guard plugin + deterministic scripts |
+| The model claiming a document exists | Footer: `📄 Report document: ✅ rendered` or `❌ NOT rendered (N blanks left)`, based on the renderer's real output | Guard plugin |
+| An AI draft passing as final | Every bot-rendered page carries **AI DRAFT · PENDING ANALYST REVIEW**. Only the analyst can remove it, by re-rendering with `--final` from their own Terminal; the guard blocks `--final` from the bot | Renderer + guard |
+| Stale detection rules or a broken update | Rules refresh every 30 days into a staging copy. They're swapped in only after validation (minimum counts, YARA compiles, `suricata -T` parses), and the previous set is kept. The update never touches case data | launchd, daily 21:00 |
 
 ## Architecture
 
@@ -80,6 +84,42 @@ flowchart TB
 | Screenshots | local vision (Gemma 4) | reads alert screenshots. Only local files; remote URLs are refused |
 | Any text | `ioc_extract` | refangs `hxxp`/`[.]`, separates public vs internal IPs |
 | ATT&CK | `attack_lookup` | offline MITRE Enterprise table (706 techniques); `--check` rejects fake IDs |
+
+## Professional reports
+
+Ask for a document and the bot fills a standards-based template, then renders a Word file offline (pandoc + python-docx).
+Every report follows one house standard ([`00-REPORTING-STANDARD`](templates/00-REPORTING-STANDARD.md)):
+- BLUF summary, every claim cited to an evidence register entry with a SHA-256
+- UTC ISO-8601 times and defanged indicators
+- ICD 203 probability and confidence wording
+- SEV-1–4 incident scale and CVSS v4.0 with vector strings
+- FIRST **TLP 2.0** marking in the header and footer of every page
+
+| Template | Use | Built on |
+|---|---|---|
+| Incident Response | confirmed incidents | NIST SP 800-61r3 (2025) · SANS PICERL · The DFIR Report structure · VERIS |
+| Alert Triage Note | one-page TP / FP verdict | SOC L1/L2 practice |
+| Threat Hunt | proactive hunts | PEAK (Prepare · Execute · Act) with ABLE scoping |
+| Phishing Analysis | reported emails | SPF / DKIM / DMARC checks · ATT&CK T1566 |
+| Malware Analysis | samples | Lenny Zeltser's template (CC BY 4.0) · MBC · Pyramid of Pain |
+| Penetration Test | authorised assessments | PTES reporting · OWASP WSTG · CVSS v4.0 |
+| Red Team | adversary emulation | PTES · ATT&CK, with a detection scorecard and clean-up log |
+| Threat Intel Advisory | sharing intel | CISA advisory layout · ICD 203 · Admiralty source grading |
+| Executive Brief | leadership | one page, BLUF, decisions needed |
+
+An organisation's own templates can be dropped into `~/SOC-Cases/_templates/`; they override the built-in version.
+The templates themselves are published in [`templates/`](templates).
+
+> **Status: beta.** The templates, renderer and quality gate are solid and tested. Having the local 26B model fill a
+> *full* incident report end to end is not yet reliable: across 11 real runs on the synthetic case it finished once.
+> Its typical slips are an invented value, an ATT&CK ID under the wrong tactic, or a malformed table. Every one of those
+> was caught: no flawed document was produced, and the footer reported the failure even when the model claimed success.
+> Next step: generate the structured sections (IOCs, ATT&CK table, evidence register, timeline) in code from the triage
+> evidence, so the model only writes the narrative.
+
+**The gate catching a real draft.** The bot declared this report done, and it had passed the earlier, weaker checks:
+
+![report quality gate](assets/report-gate.png)
 
 ## Demo (synthetic case)
 
@@ -137,16 +177,25 @@ All outputs from this run are in [`examples/`](examples):
 
 ![guard decisions](assets/guard-decisions.png)
 
+## Maintenance (automatic)
+
+A launchd job runs daily at 21:00 and catches up after sleep:
+- **Detection rules**: when they're 30 days old, Suricata ET Open, YARA-Forge, Hayabusa/Sigma and MITRE ATT&CK are refreshed.
+  The update downloads into staging, validates and swaps in atomically. A failed or partial download keeps the working set and raises a macOS alert.
+- **Code**: if the live bot changed, it is exported to the private repo. Leak scan → full test suite → push, only if
+  both pass; otherwise nothing is pushed and an alert fires.
+
 ## Honest limitations
 
 - **No live threat intel.** Reputation lookups would send indicators to the internet, so the bot marks them "unverified" and leaves enrichment to the analyst's TI platform.
 - **A local model is slower and less sharp than a frontier model.** A full four-source case takes about 5–10 minutes on an M1 Pro. The completeness check guarantees coverage, not judgement; an analyst still reviews the verdict.
 - **The sandbox covers what the bot runs.** The agent process itself is kept local by configuration that the per-turn preflight verifies. A host firewall (e.g. LuLu) adds a second wall for the whole app.
+- **Formal documents are beta** (see above). Chat analysis and `findings.md` are reliable; full incident-report documents from the local model often need a follow-up turn or analyst edits, and are always marked AI DRAFT until the analyst finalises them.
 - **macOS only**: the kernel sandbox uses `sandbox-exec`.
 
 ## Stack
 
-Hermes Agent (profile + plugin hooks) · LM Studio (Gemma 4 26B QAT, 64K context) · Ollama (Qwen 3.5 9B, local fallback) · Wireshark/tshark · Suricata 8 + ET Open · Zeek 9 · YARA 4.6 + YARA-Forge · Hayabusa 4.4 (Sigma) · MITRE ATT&CK STIX · pandas/openpyxl/oletools · macOS `sandbox-exec` + launchd
+Hermes Agent (profile + plugin hooks) · LM Studio (Gemma 4 26B QAT, 64K context) · Ollama (Qwen 3.5 9B, local fallback) · Wireshark/tshark · Suricata 8 + ET Open · Zeek 9 · YARA 4.6 + YARA-Forge · Hayabusa 4.4 (Sigma) · MITRE ATT&CK STIX · pandas/openpyxl/oletools · pandoc + python-docx (reports) · macOS `sandbox-exec` + launchd
 
 ---
 

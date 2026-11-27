@@ -17,5 +17,11 @@ flowchart TB
         RC -- "missing item · fake<br/>ATT&CK ID · duplicate" --> R
         RC -- "REPORT OK" --> OUT(["Reply +<br/>📋 verified footer"])
     end
-    S1 --> S2 --> S3
-    W["⏱ Watchdog every 10 min: re-attach guard · audit · 24h chat purge + DB vacuum"]
+    subgraph S4["④ On request: formal document"]
+        direction LR
+        TP["9 templates<br/>IR · triage · hunt · phishing<br/>malware · pentest · red team<br/>TI advisory · exec brief"] --> FL["filled section<br/>by section"] --> RR{"render_report"}
+        RR -- "blanks left" --> FL
+        RR -- ok --> DOC(["report.docx<br/>cover · contents<br/>TLP on every page"])
+    end
+    S1 --> S2 --> S3 --> S4
+    W["⏱ launchd: watchdog every 10 min (guard · audit · 24h purge) · daily 21:00 (rules every 30 days, validated · repo sync if tests pass)"]
